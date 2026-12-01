@@ -162,14 +162,15 @@ Tài liệu tham khảo PHP: https://www.php.net/manual/en/function.password-has
 
 Đã áp dụng 001_auth và 002_scope_sequences vào restaurant_chain_scope_v2. Bản cũ restaurant_chain được giữ nguyên; database/archive/v1_expanded_51 và docs/archive_v1 chỉ để đối chiếu, không dùng làm baseline hiện hành. Xem README_DATABASE.md và docs/database_v2/. Các module nghiệp vụ vẫn cần được lập trình theo phân công; schema không tự biến giao diện mẫu thành chức năng thật.
 
-## Đồ uống và tráng miệng (migration 007)
+## Đồ uống và tráng miệng (migration 007 + 008)
 
 Thực đơn đã có thêm hai nhóm **Đồ uống** (`DO_UONG`) và **Tráng miệng** (`TRANG_MIEN`) với 16 món mẫu `DU001-DU008`, `TM001-TM008`, 14 nguyên liệu pha chế/làm bánh và định mức minh họa. Dữ liệu do `database/migrations/007_do_uong_trang_mien.sql` tạo, an toàn khi chạy lại (INSERT IGNORE), bật bán tại mọi chi nhánh đang hoạt động.
 
 - Khách xem thực đơn tại `index.php?page=thuc-don` (công khai, có lọc theo nhóm và tìm món).
 - Nhân viên quản lý món và xem số món theo nhóm tại `index.php?page=menu`; POS `index.php?page=pos` sắp nhóm Khai vị → Món chính → Tráng miệng → Đồ uống.
-- Ảnh món là SVG nội bộ trong `assets/images/menu/`, thay được bằng ảnh thật qua form cập nhật món.
-- Kiểm tra nhanh: `php database/verify_do_uong.php` (chỉ đọc). Với Docker, `sh docker-demo.sh` tự chạy migration 001 → 007, seed và bước kiểm tra này.
+- **Ảnh là ảnh thật** (16 URL ảnh món từ Wikimedia Commons, có ghi nguồn và giấy phép trong migration 008). Cột `MonAn.hinhAnh` được nới lên 1000 ký tự nên dán trực tiếp URL ảnh từ Google Images vào ô “Đường dẫn hình ảnh” là lưu được.
+- **CRUD đã kiểm thử thật**: thêm/cập nhật/ngừng kinh doanh món đồ uống và tráng miệng; món thêm mới được gắn tự động vào `ThucDonChiNhanh` của mọi chi nhánh đang hoạt động nên hiện ngay ở POS và trang thực đơn công khai. Món vừa ngừng kinh doanh bị chuyển `TAM_NGUNG` ở tất cả chi nhánh.
+- Kiểm tra nhanh: `php database/verify_do_uong.php` (chỉ đọc, kiểm tra cả độ rộng cột ảnh và việc dùng ảnh thật). Với Docker, `sh docker-demo.sh` tự chạy migration 001 → 008, seed và bước kiểm tra này.
 
 Chi tiết dữ liệu, luồng và cách mở rộng: [docs/do-uong-trang-mien/README.md](docs/do-uong-trang-mien/README.md).
 

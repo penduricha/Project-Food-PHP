@@ -17,7 +17,7 @@
 2. Khởi động Apache/MySQL Laragon. Mở Laragon Terminal tại thư mục restaurant-chain.
 3. Chạy `php database/setup.php`. Script mặc định tạo restaurant_chain_scope_v2, migration, seed, tài khoản MySQL ứng dụng và config/database.php nếu máy chưa có config. Nhập mật khẩu khởi tạo demo theo hướng dẫn; nhóm đang dùng 123456 cho 5 tài khoản demo. Không ghi password trực tiếp vào seed.sql.
 4. Nếu có config trỏ DB cũ, setup dừng với thông báo rõ; không tự sửa/xóa dữ liệu cũ. Sao lưu và thực hiện quy trình chuyển đổi trước. Không import bộ mới đè lên database V1 51 bảng.
-5. Sau khi có baseline này, migration 003_reservation_arrival_window.sql đã bổ sung giữ chỗ 15 phút; các migration sau đó là 004_booking_opening_hours / 004_staff_transfer_review / 005_cancel_supply_plans / 006_mon_an_hinh_anh / 007_do_uong_trang_mien (16 món đồ uống và tráng miệng, 14 nguyên liệu, định mức minh họa); thay đổi tiếp theo phải là migration mới (>007); không sửa migration đã áp dụng. Chạy `php database/migrate.php` bằng tài khoản quản trị cục bộ khi cần DDL. Tài khoản website chỉ có SELECT/INSERT/UPDATE/DELETE.
+5. Sau khi có baseline này, migration 003_reservation_arrival_window.sql đã bổ sung giữ chỗ 15 phút; các migration sau đó là 004_booking_opening_hours / 004_staff_transfer_review / 005_cancel_supply_plans / 006_mon_an_hinh_anh / 007_do_uong_trang_mien (16 món đồ uống và tráng miệng, 14 nguyên liệu, định mức minh họa) / 008_anh_that_do_uong_trang_mien (ảnh thật, cột hinhAnh 1000 ký tự, vá luồng CRUD); thay đổi tiếp theo phải là migration mới (>008); không sửa migration đã áp dụng. Chạy `php database/migrate.php` bằng tài khoản quản trị cục bộ khi cần DDL. Tài khoản website chỉ có SELECT/INSERT/UPDATE/DELETE.
 
 Cách import thủ công cho người đã hiểu cấu hình: tạo database trống utf8mb4_unicode_ci; chọn DB đó rồi import schema.sql và seed.sql; chạy migrate.php để ghi/check baseline; tạo cấu hình/tài khoản riêng phù hợp. Setup là cách ưu tiên cho nhóm.
 
@@ -38,8 +38,8 @@ Chạy lại kiểm thử schema độc lập: `php verification/test_schema.php
 
 ## Cập nhật thực đơn đồ uống và tráng miệng
 
-Migration 007_do_uong_trang_mien.sql thêm hai nhóm `DO_UONG`, `TRANG_MIEN` (nhóm đã có trong seed) cùng 16 món `DU001-DU008`, `TM001-TM008`, 14 nguyên liệu `NVL009-NVL022`, bật bán tại các chi nhánh hoạt động và định mức cho 5 món. Không thêm bảng, không đổi khóa; dữ liệu mẫu dùng `INSERT IGNORE` nên chạy lại an toàn. Kiểm tra chỉ đọc bằng `php database/verify_do_uong.php`. Xem docs/do-uong-trang-mien/README.md.
+Migration 007_do_uong_trang_mien.sql thêm hai nhóm `DO_UONG`, `TRANG_MIEN` (nhóm đã có trong seed) cùng 16 món `DU001-DU008`, `TM001-TM008`, 14 nguyên liệu `NVL009-NVL022`, bật bán tại các chi nhánh hoạt động và định mức cho 5 món. Không thêm bảng, không đổi khóa; dữ liệu mẫu dùng `INSERT IGNORE` nên chạy lại an toàn. Migration 008_anh_that_do_uong_trang_mien.sql thay 16 ảnh SVG bằng ảnh thật (Wikimedia Commons, có ghi nguồn/giấy phép), nới `MonAn.hinhAnh` lên 1000 ký tự và bổ sung dòng `ThucDonChiNhanh` còn thiếu. Kiểm tra chỉ đọc bằng `php database/verify_do_uong.php`. Xem docs/do-uong-trang-mien/README.md.
 
 ## Cập nhật đặt bàn ngày 30/10/2026
 
-Schema.sql là baseline V2; sau import thủ công cần chạy migrate.php để thêm hai thuộc tính đặt bàn và Event theo migration 003. Không sửa 001/002/003 khi đã chia sẻ; thay đổi tiếp theo tạo migration mới (hiện tới 007). Xem docs/dat-ban-ca-nhan/README_BAI_CA_NHAN.md về scheduler và kiểm thử. Không đổi số bảng nghiệp vụ.
+Schema.sql là baseline V2; sau import thủ công cần chạy migrate.php để thêm hai thuộc tính đặt bàn và Event theo migration 003. Không sửa 001/002/003 khi đã chia sẻ; thay đổi tiếp theo tạo migration mới (hiện tới 008). Xem docs/dat-ban-ca-nhan/README_BAI_CA_NHAN.md về scheduler và kiểm thử. Không đổi số bảng nghiệp vụ.

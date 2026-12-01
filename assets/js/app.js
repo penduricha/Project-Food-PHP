@@ -382,7 +382,8 @@ if (dishImageInput) {
     const internalPath = /^assets\/[A-Za-z0-9\-._/%]+$/;
     const isUsable = raw => {
         const value = String(raw).trim();
-        if (!value || /\s/.test(value) || value.length > 255) return false;
+        // Khớp giới hạn cột MonAn.hinhAnh (1000 ký tự, migration 008) để URL ảnh Google dài vẫn xem trước được.
+        if (!value || /\s/.test(value) || value.length > 1000) return false;
         if (/^https?:\/\//i.test(value)) { try { new URL(value); return true; } catch { return false; } }
         return internalPath.test(value) && !value.includes('..');
     };

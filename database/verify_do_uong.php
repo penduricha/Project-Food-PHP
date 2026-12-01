@@ -52,6 +52,18 @@ foreach (['DO_UONG' => 'Đồ uống', 'TRANG_MIEN' => 'Tráng miệng'] as $maN
     );
 }
 
+$columnStmt = $pdo->query(
+    "SELECT CHARACTER_MAXIMUM_LENGTH
+     FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'MonAn' AND COLUMN_NAME = 'hinhAnh'"
+);
+$hinhAnhLength = (int)$columnStmt->fetchColumn();
+$check(
+    'Cột MonAn.hinhAnh chứa được URL ảnh dài (>= 1000 ký tự)',
+    $hinhAnhLength >= 1000,
+    $hinhAnhLength . ' ký tự'
+);
+
 $dishes = $pdo->query(
     "SELECT m.maMon, m.tenMon, m.donGia, m.hinhAnh, m.trangThai, m.trangThaiDinhMuc, m.maNhom
      FROM MonAn m
@@ -89,6 +101,14 @@ foreach ($byGroup as $maNhom => $list) {
         return !is_file($root . '/' . ltrim($path, '/'));
     });
     $check('Ảnh nội bộ nhóm ' . $maNhom . ' tồn tại trên đĩa', $badImage === [], count($badImage) . ' món lỗi');
+
+    // Yêu cầu nghiệp vụ: ảnh đồ uống/tráng miệng phải là ảnh thật (URL http(s)), không dùng ảnh vẽ.
+    $notPhoto = array_filter($list, static function (array $dish): bool {
+        $url = trim((string)$dish['hinhAnh']);
+
+        return !preg_match('#^https?://\S+$#i', $url) || mb_strlen($url) > 1000;
+    });
+    $check('Ảnh nhóm ' . $maNhom . ' là URL ảnh thật http(s) (migration 008)', $notPhoto === [], count($notPhoto) . ' món chưa đạt');
 }
 
 $branchStmt = $pdo->query("SELECT maChiNhanh FROM ChiNhanh WHERE maChuoi = 'FBN' AND trangThai = 'HOAT_DONG'");

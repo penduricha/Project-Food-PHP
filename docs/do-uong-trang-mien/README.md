@@ -16,12 +16,13 @@ Ngoài phạm vi (chưa làm, ghi lại để tránh hiểu nhầm là đã có)
 
 ## 2. Thay đổi database
 
-Migration mới: `database/migrations/007_do_uong_trang_mien.sql` (chạy sau 006, không sửa migration cũ).
+Migration mới: `database/migrations/007_do_uong_trang_mien.sql` (chạy sau 006, không sửa migration cũ) và
+`database/migrations/008_anh_that_do_uong_trang_mien.sql` (ảnh thật + nới cột ảnh + vá luồng CRUD).
 
 1. `INSERT IGNORE` chuỗi `FBN` để migration áp dụng được cả trên database trống lẫn database đang chạy.
 2. `NhomMon`: `DO_UONG` (Đồ uống), `TRANG_MIEN` (Tráng miệng) kèm mô tả.
 3. `NguyenVatLieu`: 14 nguyên liệu pha chế/làm bánh, đơn vị kg/lit/quả.
-4. `MonAn`: 16 món, giá niêm yết 35.000đ–65.000đ, mô tả ngắn, ảnh nội bộ `assets/images/menu/*.svg`.
+4. `MonAn`: 16 món, giá niêm yết 35.000đ–65.000đ, mô tả ngắn; ảnh được migration 008 thay bằng **ảnh thật** (URL Wikimedia Commons).
 5. `ThucDonChiNhanh`: bật `DANG_BAN` cho mọi chi nhánh `HOAT_DONG`.
 6. `DinhMucNVL`: định mức cho `DU001`, `DU003`, `DU008`, `TM001`, `TM008`; cập nhật `trangThaiDinhMuc='DA_CO'` tương ứng.
 
@@ -48,7 +49,44 @@ Toàn bộ câu lệnh là `INSERT IGNORE`/`UPDATE` có điều kiện nên **ch
 | TM007 | Tráng miệng | Tàu hũ nước đường | 35.000đ |
 | TM008 | Tráng miệng | Xôi xoài | 59.000đ |
 
-Ảnh minh họa là SVG vẽ sẵn trong `assets/images/menu/` (không phụ thuộc mạng, không vướng bản quyền ảnh). Quản lý có thể thay bằng ảnh thật qua màn hình **Quản lý món ăn** (ô “Đường dẫn hình ảnh” nhận URL http(s) hoặc đường dẫn `assets/...`).
+### Ảnh thật cho 16 món
+
+Migration 008 thay toàn bộ ảnh vẽ SVG bằng ảnh chụp thật lấy từ Wikimedia Commons. Mỗi ảnh dùng URL thumbnail 330px
+(URL dài nhất 244 ký tự), cột `MonAn.hinhAnh` được nới từ 255 lên **1000 ký tự** để chấp nhận cả URL dán trực tiếp
+từ Google Images. Ảnh tải lỗi sẽ tự ẩn và hiện chữ cái đại diện (xem `dish_thumb_html()`), giao diện không vỡ.
+
+| Mã | Tên món | Tập tin Wikimedia Commons | Tác giả | Giấy phép |
+|---|---|---|---|---|
+| DU001 | Cà phê sữa đá | `Ca Phe Sua Da.jpg` | Clarin | CC BY 2.5 |
+| DU002 | Bạc xỉu | `A small cup of coffee.JPG` | Julius Schorzman | CC BY-SA 2.0 |
+| DU003 | Trà đào cam sả | `Peach iced tea with orange slices.jpg` | Baoothersks | CC BY-SA 4.0 |
+| DU004 | Trà sen vàng | `Tra sen - Vietnamese Lotus Tea.JPG` | VuThiAnh | Public domain |
+| DU005 | Nước ép cam tươi | `Orange juice 1 edit1.jpg` | USDA / Arad | Public domain |
+| DU006 | Sinh tố bơ | `Avocado lamaw, Philippines 04.jpg` | Obsidian Soul | CC0 |
+| DU007 | Soda chanh dây | `Cocktail of passion fruit juice and watermelon juice in a glass.jpg` | B722N | CC BY-SA 4.0 |
+| DU008 | Nước dừa tươi | `Tender coconut 3.jpg` | Raksha.1234 | CC BY-SA 4.0 |
+| TM001 | Bánh flan trứng | `Homemade Flan.jpg` | Cary Bass | CC BY-SA 2.5 |
+| TM002 | Chè ba màu | `Chè bà ba.jpg` (chè ba màu miền Nam, cùng nhóm ba màu) | Zxcvasdfqwer888 | CC BY-SA 3.0 |
+| TM003 | Chè khúc bạch | `Chè khúc bạch ở quán Thảo Vy 2020 09 06.jpg` | Phương Huy | CC BY-SA 4.0 |
+| TM004 | Kem dừa trái | `Mint and coconut ice cream.jpg` | Lyndadelz | CC BY-SA 4.0 |
+| TM005 | Panna cotta chanh dây | `Panna Cotta with cream and garnish.jpg` | hiro | CC BY-SA 2.0 |
+| TM006 | Bánh chuối nướng | `Banana cake slices.jpg` | ProjectManhattan | CC BY-SA 3.0 |
+| TM007 | Tàu hũ nước đường | `Peanut Douhua.jpg` | Battlesnake1 | CC0 |
+| TM008 | Xôi xoài | `Mango sticy rice (3859549574).jpg` | Dennis Wong | CC BY 2.0 |
+
+Quản lý có thể thay ảnh bằng ô “Đường dẫn hình ảnh” trong màn hình **Quản lý món ăn**: dán URL http(s) của ảnh thật
+(chuột phải ảnh trên Google → “Sao chép địa chỉ hình ảnh”) hoặc dùng đường dẫn `assets/...` nội bộ.
+
+### Vá lỗi CRUD (migration 008 + `modules/mon-an/index.php`)
+
+Bản trước có 3 điểm làm thao tác thêm/sửa/ngừng kinh doanh đồ uống – tráng miệng "không ăn":
+
+1. Món thêm mới chỉ ghi vào `MonAn`, **không** ghi `ThucDonChiNhanh`, nên không xuất hiện ở POS và trang thực đơn công khai.
+   Nay `mon_an_gan_chi_nhanh()` gắn món vào mọi chi nhánh `HOAT_DONG` ngay trong cùng transaction với lệnh INSERT.
+2. Cột `hinhAnh` chỉ 255 ký tự, URL ảnh Google thường dài hơn nên bị từ chối. Nay cột 1000 ký tự, validate và thông báo lỗi cập nhật theo.
+3. Thiếu nhóm `DO_UONG`/`TRANG_MIEN` (chưa chạy migration) chỉ báo lỗi chung. Nay trang quản lý hiện cảnh báo rõ nhóm nào thiếu và lệnh cần chạy.
+
+Ngoài ra lỗi `PDOException` được log lại và hiển thị kèm mã CSDL để dễ chẩn đoán thay vì thông báo chung chung.
 
 ## 3. Thay đổi giao diện
 
@@ -77,7 +115,7 @@ Toàn bộ câu lệnh là `INSERT IGNORE`/`UPDATE` có điều kiện nên **ch
 ### Laragon
 
 ```bash
-php database/migrate.php        # áp dụng 007 (và các migration còn thiếu)
+php database/migrate.php        # áp dụng 007, 008 (và các migration còn thiếu)
 php database/setup.php          # nếu là máy mới: tạo DB + seed + tài khoản demo
 php database/verify_do_uong.php # kiểm tra chỉ đọc: nhóm, 16 món, ảnh, chi nhánh, định mức
 ```
@@ -90,7 +128,7 @@ Mở `http://localhost/restaurant-chain/index.php?page=thuc-don` để xem trang
 sh docker-demo.sh
 ```
 
-Script tự build image, chạy migration 001 → 007, setup + seed, **kiểm tra dữ liệu đồ uống/tráng miệng**, mở khóa đăng nhập và in sẵn URL thực đơn. Cấu hình MySQL/PHP nằm trong `docker-compose.yml` và biến môi trường của compose; dự án không cần tệp `.env`.
+Script tự build image, chạy migration 001 → 008, setup + seed, **kiểm tra dữ liệu đồ uống/tráng miệng**, mở khóa đăng nhập và in sẵn URL thực đơn. Cấu hình MySQL/PHP nằm trong `docker-compose.yml` và biến môi trường của compose; dự án không cần tệp `.env`.
 
 ```bash
 docker compose exec -T app php database/verify_do_uong.php
@@ -105,13 +143,13 @@ docker compose exec -T db mysql -uroot -pfbn_demo_root restaurant_chain_scope_v2
 | Thông báo | Cách xử lý |
 |---|---|
 | Nhóm Đồ uống/Tráng miệng chưa có | Chạy `php database/migrate.php` (hoặc `sh docker-demo.sh`) |
-| Thiếu món / thiếu ảnh | Kiểm tra migration 007 và thư mục `assets/images/menu/` |
+| Thiếu món / thiếu ảnh | Chạy `php database/migrate.php` (cần 007 và 008) rồi `php database/verify_do_uong.php` |
 | Món chưa bán tại đủ chi nhánh | Chạy lại setup/seed hoặc kiểm tra `ThucDonChiNhanh` |
 | Món `DA_CO` thiếu định mức | Kiểm tra `DinhMucNVL` sau migration 007 |
 
 ## 5. Quy ước khi mở rộng
 
-- Không sửa migration 001→007 đã chia sẻ; thay đổi tiếp theo tạo `008_*.sql`.
+- Không sửa migration 001→008 đã chia sẻ; thay đổi tiếp theo tạo `009_*.sql`.
 - Mã món mới giữ tiền tố `DU` (đồ uống) hoặc `TM` (tráng miệng) và duy nhất trong `MonAn`.
 - Muốn ngừng bán: dùng chức năng **Ngừng kinh doanh** trong module món ăn (cập nhật `MonAn.trangThai` và `ThucDonChiNhanh.trangThai`), không xóa dòng để giữ lịch sử đơn.
 - Giá theo chi nhánh: ghi `ThucDonChiNhanh.giaBan`; để `NULL` thì dùng giá niêm yết `MonAn.donGia`.

@@ -44,7 +44,9 @@ function dish_image_url(?string $url): ?string
 
     $url = trim($url);
 
-    if ($url === '' || mb_strlen($url) > 255 || preg_match('/\s/', $url)) {
+    // URL ảnh dán từ Google Images thường dài hơn 255 ký tự; cột MonAn.hinhAnh đã được
+    // nới lên 1000 ký tự ở migration 008 nên giới hạn dưới đây phải khớp theo.
+    if ($url === '' || mb_strlen($url) > 1000 || preg_match('/\s/', $url)) {
         return null;
     }
 

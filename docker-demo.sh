@@ -85,7 +85,7 @@ rm -f "$tmp_config"
 docker compose exec -T app sh -c 'chown www-data:www-data /var/www/html/restaurant-chain/config/database.php && chmod 0640 /var/www/html/restaurant-chain/config/database.php'
 
 # 5) Migration (cần chỉ đúng host nội bộ db:3306, KHÔNG phải 127.0.0.1)
-echo "==> Chạy migration (001 -> 007: có đồ uống và tráng miệng)…"
+echo "==> Chạy migration (001 -> 008: đồ uống, tráng miệng, ảnh thật)…"
 docker compose exec -T \
   -e RESTAURANT_SETUP_HOST=db \
   -e RESTAURANT_SETUP_PORT=3306 \
@@ -106,7 +106,7 @@ docker compose exec -T \
   app php database/setup.php
 
 # 6b) Kiểm tra dữ liệu Đồ uống & Tráng miệng (chỉ đọc, không sửa dữ liệu).
-#     Lỗi ở bước này thường do migration 007 chưa áp dụng hoặc seed.sql chưa chạy.
+#     Lỗi ở bước này thường do migration 007/008 chưa áp dụng hoặc seed.sql chưa chạy.
 echo "==> Kiểm tra thực đơn đồ uống & tráng miệng…"
 docker compose exec -T app php database/verify_do_uong.php
 

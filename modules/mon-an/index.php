@@ -56,6 +56,24 @@ function mon_an_generate_id(PDO $pdo): string
     throw new RuntimeException('Không thể tạo mã món ăn. Vui lòng thử lại.');
 }
 
+/**
+ * Gắn món vào thực đơn của mọi chi nhánh đang hoạt động trong chuỗi.
+ *
+ * POS (modules/goi-mon) và trang thực đơn công khai (modules/thuc-don) chỉ đọc món qua
+ * ThucDonChiNhanh. Nếu bỏ qua bước này, món vừa thêm sẽ không xuất hiện ở bất kỳ đâu
+ * ngoài màn hình quản lý — đúng lỗi "thêm đồ uống/tráng miệng mà không thấy".
+ */
+function mon_an_gan_chi_nhanh(PDO $pdo, string $maMon, string $maChuoi): void
+{
+    $stmt = $pdo->prepare(
+        "INSERT IGNORE INTO ThucDonChiNhanh (maChiNhanh, maMon)
+         SELECT c.maChiNhanh, ?
+         FROM ChiNhanh c
+         WHERE c.maChuoi = ? AND c.trangThai = 'HOAT_DONG'"
+    );
+    $stmt->execute([$maMon, $maChuoi]);
+}
+
 // Xử lý thêm, cập nhật và ngừng kinh doanh.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_permission('menu.manage');
@@ -95,15 +113,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Đơn giá phải là số không âm, tối đa 2 chữ số thập phân.');
             }
 
-            if (mb_strlen($hinhAnh) > 255 || mb_strlen($moTa) > 500) {
-                throw new RuntimeException('Hình ảnh tối đa 255 ký tự, mô tả tối đa 500 ký tự.');
+            // Cột MonAn.hinhAnh rộng 1000 ký tự (migration 008) để chứa URL ảnh thật dán từ Google.
+            if (mb_strlen($hinhAnh) > 1000 || mb_strlen($moTa) > 500) {
+                throw new RuntimeException('Đường dẫn hình ảnh tối đa 1000 ký tự, mô tả tối đa 500 ký tự.');
             }
 
             // Chuẩn hoá URL hình ảnh: chấp nhận http(s) (copy từ Google Images) hoặc assets/ nội bộ.
             $hinhAnhUrl = dish_image_url($hinhAnh);
 
             if ($hinhAnh !== '' && $hinhAnhUrl === null) {
-                throw new RuntimeException('Đường dẫn hình ảnh phải là URL http(s) (ví dụ copy từ Google Images) hoặc đường dẫn assets/ nội bộ, tối đa 255 ký tự và không chứa khoảng trắng.');
+                throw new RuntimeException('Đường dẫn hình ảnh phải là URL http(s) ảnh thật (chuột phải ảnh trên Google → “Sao chép địa chỉ hình ảnh”) hoặc đường dẫn assets/ nội bộ; tối đa 1000 ký tự và không chứa khoảng trắng.');
             }
 
             // Kiểm tra nhóm món còn hoạt động.
@@ -114,7 +133,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $groupStmt->execute([$maNhom, $maChuoi]);
 
             if (!$groupStmt->fetch()) {
-                throw new RuntimeException('Nhóm món không tồn tại hoặc đã ngừng hoạt động.');
+                throw new RuntimeException(
+                    'Nhóm món "' . $maNhom . '" không tồn tại hoặc đã ngừng hoạt động. '
+                    . 'Hãy chạy php database/migrate.php để áp dụng migration 008.'
+                );
             }
 
             // Khi cập nhật, kiểm tra món có tồn tại.
@@ -149,20 +171,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($action === 'add') {
                 $maMon = mon_an_generate_id($pdo);
 
-                $stmt = $pdo->prepare(
-                    "INSERT INTO MonAn
-                    (maMon, maNhom, tenMon, donGia, hinhAnh, moTa)
-                    VALUES (?, ?, ?, ?, ?, ?)"
-                );
+                // Món và dòng thực đơn chi nhánh phải được ghi cùng một transaction:
+                // món không có dòng thực đơn sẽ không bán được ở POS/thực đơn công khai.
+                $pdo->beginTransaction();
 
-                $stmt->execute([
-                    $maMon,
-                    $maNhom,
-                    $tenMon,
-                    $donGia,
-                    $hinhAnhUrl,
-                    $moTa !== '' ? $moTa : null
-                ]);
+                try {
+                    $stmt = $pdo->prepare(
+                        "INSERT INTO MonAn
+                        (maMon, maNhom, tenMon, donGia, hinhAnh, moTa)
+                        VALUES (?, ?, ?, ?, ?, ?)"
+                    );
+
+                    $stmt->execute([
+                        $maMon,
+                        $maNhom,
+                        $tenMon,
+                        $donGia,
+                        $hinhAnhUrl,
+                        $moTa !== '' ? $moTa : null
+                    ]);
+
+                    mon_an_gan_chi_nhanh($pdo, $maMon, $maChuoi);
+                    $pdo->commit();
+                } catch (Throwable $e) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+
+                    throw $e;
+                }
 
                 mon_an_redirect('added');
             }
@@ -181,6 +218,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $moTa !== '' ? $moTa : null,
                 $maMon
             ]);
+
+            // Bổ sung dòng thực đơn chi nhánh còn thiếu (ví dụ món nhập tay hoặc dữ liệu cũ).
+            mon_an_gan_chi_nhanh($pdo, $maMon, $maChuoi);
 
             mon_an_redirect('updated');
         }
@@ -240,7 +280,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->rollBack();
         }
 
-        if ($e instanceof RuntimeException) {
+        if ($e instanceof PDOException) {
+            // PDOException kế thừa RuntimeException nên phải kiểm tra trước.
+            error_log('MonAn module (PDO): ' . $e->getMessage());
+            $error = 'Không lưu được dữ liệu (mã CSDL ' . $e->getCode() . '). '
+                . 'Hãy chạy php database/migrate.php để áp dụng migration 008 rồi thử lại.';
+        } elseif ($e instanceof RuntimeException) {
             $error = $e->getMessage();
         } else {
             error_log('MonAn module: ' . $e->getMessage());
@@ -269,6 +314,12 @@ $groupStmt = $pdo->prepare(
 );
 $groupStmt->execute([$maChuoi]);
 $groups = $groupStmt->fetchAll();
+
+// Thiếu nhóm món (thường do chưa chạy migration 007/008) thì CRUD không thể chọn nhóm.
+$missingCoreGroups = array_values(array_diff(
+    ['KHAI_VI', 'MON_CHINH', 'TRANG_MIEN', 'DO_UONG'],
+    array_column($groups, 'maNhom')
+));
 
 // Số món theo từng nhóm (không phụ thuộc bộ lọc đang xem) để hiển thị trên tab.
 $countStmt = $pdo->prepare(
@@ -417,6 +468,15 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
 
     <?php if ($error !== ''): ?>
         <div class="alert-box"><?= e($error) ?></div>
+    <?php endif; ?>
+
+    <?php if ($missingCoreGroups): ?>
+        <div class="alert-box">
+            Cơ sở dữ liệu còn thiếu nhóm món: <strong><?= e(implode(', ', $missingCoreGroups)) ?></strong>.
+            Đồ uống/tráng miệng cần migration 007 và 008 — chạy
+            <code>php database/migrate.php</code> (Docker: <code>docker compose exec -T app php database/migrate.php</code>)
+            rồi tải lại trang.
+        </div>
     <?php endif; ?>
 
     <?php if ($detailId !== ''): ?>
@@ -603,7 +663,7 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
                         <div class="field">
                             <label class="field-label" for="hinhAnh">Đường dẫn hình ảnh (nếu có)</label>
                             <input class="control" type="text" name="hinhAnh" id="hinhAnh"
-                                   maxlength="255" inputmode="url"
+                                   maxlength="1000" inputmode="url"
                                    placeholder="https://... (copy image address từ Google Images)"
                                    value="<?= e($formValue('hinhAnh')) ?>"
                                    data-dish-image-input>
