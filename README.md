@@ -141,6 +141,8 @@ Tên đăng nhập dùng thử: chu_chuoi, quan_ly, phuc_vu, bep, kho. Mật kh�
 5. Mỗi lần chạy script: tự build lại image, tạo/cập nhật user MySQL cho app, ghi lại `config/database.php` trong container và **xóa bộ đếm đăng nhập sai** (mở khóa tài khoản bị khóa do nhập sai nhiều lần).
 6. Dừng demo: `docker compose down` (giữ dữ liệu trong volume `fbn_mysql_data`) hoặc `docker compose down -v` (xóa sạch, lần sau setup lại từ đầu). Sau khi sửa code, chạy lại `sh docker-demo.sh` để build lại.
 
+> **Máy Windows 10/11 chưa có Docker?** Dùng bộ script [`scripts/wsl/`](scripts/wsl/README.md): `01-cai-wsl-ubuntu.ps1` cài WSL2 + Ubuntu 26.04 (user `dev`/`123`, bật systemd), `03-cai-docker.sh` cài Docker Engine trong WSL, `02-mang-ngoai.ps1` mở cổng 8080 ra LAN để máy khác/điện thoại xem demo trong khi `http://localhost` trên Windows vẫn vào được container. Sau đó vẫn chạy `sh docker-demo.sh` như trên.
+
 Gặp lỗi **401 Unauthorized** khi đăng nhập? Do đã nhập sai quá nhiều lần (khóa 15 phút) hoặc sai mật khẩu. Cách xử lý:
 
 - Mở khóa nhanh: chạy lại `sh docker-demo.sh` (bước xóa bộ đếm), hoặc chỉ xóa khóa bằng:
