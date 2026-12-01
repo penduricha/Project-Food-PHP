@@ -78,9 +78,13 @@ if ($cpu.VirtualizationFirmwareEnabled -eq $false) {
 # ---------------------------------------------------------------- 2. Bật feature
 Write-Step 'Bật Windows Subsystem for Linux + Virtual Machine Platform'
 & dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart | Out-Null
+$dismWsl = $LASTEXITCODE
 & dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart | Out-Null
-$rebootNeeded = $false
-if ($LASTEXITCODE -eq 3010) { $rebootNeeded = $true }
+$dismVmp = $LASTEXITCODE
+
+$rebootNeeded = ($dismWsl -eq 3010) -or ($dismVmp -eq 3010)
+if ($dismWsl -notin 0, 3010) { Write-Warn2 "Bật feature WSL trả mã $dismWsl - chạy lại sau khi khởi động lại máy." }
+if ($dismVmp -notin 0, 3010) { Write-Warn2 "Bật VirtualMachinePlatform trả mã $dismVmp - chạy lại sau khi khởi động lại máy." }
 Write-Ok 'Đã bật feature (nếu Windows vừa bật lần đầu, nên khởi động lại máy).'
 
 # ---------------------------------------------------------------- 3. WSL + kernel
@@ -228,7 +232,7 @@ Write-Step 'Khởi động lại WSL và kiểm tra'
 & wsl.exe --shutdown *> $null
 Start-Sleep -Seconds 3
 
-& wsl.exe -d $target -u $LinuxUser -- bash -lc 'echo "Shell OK: $(whoami)@$(hostname)"; ( . /etc/os-release; echo "Distro: $PRETTY_NAME" ); systemctl is-system-running 2>/dev/null || echo "systemd: chưa ready (chạy: wsl --shutdown rồi mở lại)"'
+& wsl.exe -d $target -u $LinuxUser -- bash -lc 'echo Shell OK: $(whoami)@$(hostname); . /etc/os-release; echo Distro: $PRETTY_NAME; systemctl is-system-running 2>/dev/null; echo systemd-check-done'
 
 Write-Host ''
 Write-Host '==================== WSL SẴN SÀNG ====================' -ForegroundColor Green

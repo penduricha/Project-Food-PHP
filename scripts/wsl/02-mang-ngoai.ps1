@@ -124,7 +124,7 @@ if ($Remove) {
     Write-Step 'Gỡ cấu hình portproxy / firewall / scheduled task'
 
     foreach ($port in $Ports) {
-        foreach ($listen in @($ListenAddress, (Get-LanIp), '0.0.0.0') | Where-Object { $_ }) {
+        foreach ($listen in (@($ListenAddress, (Get-LanIp), '0.0.0.0') | Where-Object { $_ })) {
             & netsh.exe interface portproxy delete v4tov4 listenport=$port listenaddress=$listen *> $null
         }
         $ruleName = "$RulePrefix $port"
